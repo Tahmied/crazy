@@ -1,0 +1,25 @@
+# Design notes
+
+`crazy` is an embedded log-structured key/value store. This document is a
+living sketch; sections are added as components land.
+
+## Guiding constraints
+
+1. No third-party dependencies. C11 plus POSIX is enough.
+2. The on-disk format must be documented and parseable by hand.
+3. Every state-changing operation must survive an abrupt process exit.
+4. Public API lives in `include/crazy.h`; internals stay in `src/`.
+
+## Component map (planned)
+
+| Component     | Responsibility                              |
+| ------------- | ------------------------------------------- |
+| util          | CRC32, hashing, endian helpers              |
+| vector        | generic growable array                      |
+| hashmap       | open-addressed map used for de-duplication  |
+| bloom         | probabilistic set membership                |
+| skiplist      | ordered in-memory memtable                  |
+| wal           | append-only recovery log                    |
+| sstable       | immutable sorted table on disk              |
+| db            | orchestration of the above                  |
+| cli           | human-facing commands                       |
