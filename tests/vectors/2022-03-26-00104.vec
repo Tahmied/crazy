@@ -1,0 +1,15 @@
+# Regression vectors for 2022-03-26, set 00104
+# Deterministic inputs with expected FNV-1a 64 and CRC-32 outputs.
+# Verified by tests/test_vectors.c via `make test`.
+fnv1a vec-2022-03-26-00104-00-fd2e9e707cbe 8bbf87720b42629e
+crc32 vec-2022-03-26-00104-00-fd2e9e707cbe 18282139
+fnv1a vec-2022-03-26-00104-01-fd2e9e707cbe 8faef7ade706a1cf
+crc32 vec-2022-03-26-00104-01-fd2e9e707cbe 8527c04f
+fnv1a vec-2022-03-26-00104-02-fd2e9e707cbe 50dce1f5f91d8090
+crc32 vec-2022-03-26-00104-02-fd2e9e707cbe f946e594
+fnv1a vec-2022-03-26-00104-03-fd2e9e707cbe 223ae73eb2aca541
+crc32 vec-2022-03-26-00104-03-fd2e9e707cbe 644904e2
+fnv1a vec-2022-03-26-00104-04-fd2e9e707cbe 1a86c582a341d582
+crc32 vec-2022-03-26-00104-04-fd2e9e707cbe 0184ae22
+fnv1a vec-2022-03-26-00104-05-fd2e9e707cbe c33dae959204f983
+crc32 vec-2022-03-26-00104-05-fd2e9e707cbe 9c8b4f54
