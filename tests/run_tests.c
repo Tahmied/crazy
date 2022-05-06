@@ -6,6 +6,7 @@ int test_crc32(void);
 int test_vector(void);
 int test_hashmap(void);
 int test_bloom(void);
+int test_skiplist(void);
 #include "crazy.h"
 
 int main(void) {
@@ -15,6 +16,7 @@ int main(void) {
     RUN(test_vector);
     RUN(test_hashmap);
     RUN(test_bloom);
+    RUN(test_skiplist);
     printf("%d failure(s)\n", cr_test_failures);
     return cr_test_failures ? 1 : 0;
 }
