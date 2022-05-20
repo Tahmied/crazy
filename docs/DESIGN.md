@@ -23,3 +23,12 @@ living sketch; sections are added as components land.
 | sstable       | immutable sorted table on disk              |
 | db            | orchestration of the above                  |
 | cli           | human-facing commands                       |
+
+## Data structures (implemented)
+
+`cr_vector` is a growable array of fixed-size elements used by tests and by
+the CLI. `cr_hashmap` is an open-addressed table with linear probing and
+tombstones; it is used to de-duplicate keys while merging tables. `cr_bloom`
+stores k bit positions derived from FNV-1a double hashing and can answer
+"definitely absent" with certainty. `cr_skiplist` is the ordered memtable:
+inserts are O(log n) expected, traversal at level zero yields sorted order.
