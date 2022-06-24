@@ -15,4 +15,5 @@ int cr_wal_append(int fd, cr_slice key, cr_slice value, int deleted);
 int cr_wal_replay(const char *path, cr_wal_log *out);
 int cr_wal_truncate(const char *path);
 void cr_wal_log_free(cr_wal_log *log);
+cr_slice cr_slice_empty(void);
 #endif

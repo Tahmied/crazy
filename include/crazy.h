@@ -29,6 +29,7 @@ typedef struct {
 
 cr_slice cr_slice_make(const void *data, size_t len);
 cr_slice cr_slice_cstr(const char *s);
+cr_slice cr_slice_empty(void);
 int cr_slice_cmp(cr_slice a, cr_slice b);
 int cr_slice_eq(cr_slice a, cr_slice b);
 

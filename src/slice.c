@@ -8,6 +8,10 @@ cr_slice cr_slice_make(const void *data, size_t len) {
     return s;
 }
 
+cr_slice cr_slice_empty(void) {
+    return cr_slice_make(NULL, 0);
+}
+
 cr_slice cr_slice_cstr(const char *s) {
     return cr_slice_make(s, strlen(s));
 }
