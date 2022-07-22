@@ -8,6 +8,7 @@ int test_hashmap(void);
 int test_bloom(void);
 int test_skiplist(void);
 int test_wal(void);
+int test_sstable(void);
 #include "crazy.h"
 
 int main(void) {
@@ -19,6 +20,7 @@ int main(void) {
     RUN(test_bloom);
     RUN(test_skiplist);
     RUN(test_wal);
+    RUN(test_sstable);
     printf("%d failure(s)\n", cr_test_failures);
     return cr_test_failures ? 1 : 0;
 }
