@@ -24,6 +24,20 @@ void *cr_vec_push(cr_vector *v, const void *item) {
 void *cr_vec_at(const cr_vector *v, size_t i) {
     return i < v->len ? v->data + i * v->elem : NULL;
 }
+void *cr_vec_search(const cr_vector *v, const void *key,
+                    int (*cmp)(const void *, const void *)) {
+    if (!v || !cmp || !v->len) return NULL;
+    size_t lo = 0, hi = v->len;
+    while (lo < hi) {
+        size_t mid = lo + (hi - lo) / 2;
+        int c = cmp(v->data + mid * v->elem, key);
+        if (c < 0) lo = mid + 1; else hi = mid;
+    }
+    if (lo < v->len && cmp(v->data + lo * v->elem, key) == 0)
+        return v->data + lo * v->elem;
+    return NULL;
+}
+
 void cr_vec_sort(cr_vector *v, int (*cmp)(const void *, const void *)) {
     if (v->len > 1) qsort(v->data, v->len, v->elem, cmp);
 }
