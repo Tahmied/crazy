@@ -10,6 +10,7 @@ int test_skiplist(void);
 int test_wal(void);
 int test_sstable(void);
 int test_vec_search(void);
+int test_cmp(void);
 #include "crazy.h"
 
 int main(void) {
@@ -23,6 +24,7 @@ int main(void) {
     RUN(test_wal);
     RUN(test_sstable);
     RUN(test_vec_search);
+    RUN(test_cmp);
     printf("%d failure(s)\n", cr_test_failures);
     return cr_test_failures ? 1 : 0;
 }
