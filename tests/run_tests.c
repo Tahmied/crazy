@@ -12,6 +12,7 @@ int test_sstable(void);
 int test_vec_search(void);
 int test_cmp(void);
 int test_crc_vectors(void);
+int test_header(void);
 #include "crazy.h"
 
 int main(void) {
@@ -27,6 +28,7 @@ int main(void) {
     RUN(test_vec_search);
     RUN(test_cmp);
     RUN(test_crc_vectors);
+    RUN(test_header);
     printf("%d failure(s)\n", cr_test_failures);
     return cr_test_failures ? 1 : 0;
 }
