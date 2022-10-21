@@ -32,3 +32,11 @@ tombstones; it is used to de-duplicate keys while merging tables. `cr_bloom`
 stores k bit positions derived from FNV-1a double hashing and can answer
 "definitely absent" with certainty. `cr_skiplist` is the ordered memtable:
 inserts are O(log n) expected, traversal at level zero yields sorted order.
+
+## SSTable lookup path
+
+A lookup first probes the Bloom filter. A negative answer costs a handful of
+bit tests and avoids all I/O for keys that are definitely absent. A positive
+answer binary-searches the in-memory index (O(log n) comparisons) and returns a
+slice pointing into the file buffer. The whole table is read at open time,
+which trades memory for predictable latency on spinning disks.
