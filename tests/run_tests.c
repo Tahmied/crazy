@@ -14,6 +14,7 @@ int test_cmp(void);
 int test_crc_vectors(void);
 int test_header(void);
 int test_sstable_bounds(void);
+int test_hashmap_stress(void);
 #include "crazy.h"
 
 int main(void) {
@@ -31,6 +32,7 @@ int main(void) {
     RUN(test_crc_vectors);
     RUN(test_header);
     RUN(test_sstable_bounds);
+    RUN(test_hashmap_stress);
     printf("%d failure(s)\n", cr_test_failures);
     return cr_test_failures ? 1 : 0;
 }
