@@ -114,6 +114,7 @@ cr_status cr_map_del(cr_hashmap *m, cr_slice key) {
     e->key.len = e->value.len = 0;
     e->state = TOMB;
     m->used--; m->tombs++;
+    if (m->tombs > m->used) (void)map_resize(m, m->cap);
     return CR_OK;
 }
 
