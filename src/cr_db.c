@@ -1,0 +1,158 @@
+/* Database orchestration: memtable + WAL + immutable SSTables. */
+#include "crazy.h"
+#include "cr_hashmap.h"
+#include "cr_skiplist.h"
+#include "cr_sstable.h"
+#include "cr_wal.h"
+#include "util.h"
+
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+struct cr_db {
+    char *path;
+    char *wal_path;
+    size_t memtable_limit;
+    int sync_wal;
+    int bloom_bits_per_key;
+    int verify_checksums;
+    cr_skiplist *mem;
+    size_t mem_bytes;
+    cr_sstable **tables;   /* newest first */
+    uint64_t *ids;
+    size_t ntables;
+    uint64_t next_id;
+    char err[256];
+};
+
+/* Implemented below; declared here so the lifecycle code can call them. */
+static cr_status cr_db_flush_mem(cr_db *db);
+static cr_status cr_db_recover_wal(cr_db *db);
+static cr_status cr_db_merge_all(cr_db *db, cr_kv **out, size_t *n);
+static void cr_kv_free(cr_kv *kv, size_t n);
+static void cr_db_path(char *out, size_t n, const char *dir, const char *name);
+
+static void cr_db_seterr(cr_db *db, const char *msg) {
+    snprintf(db->err, sizeof(db->err), "%s", msg);
+}
+
+static void cr_db_path(char *out, size_t n, const char *dir, const char *name) {
+    snprintf(out, n, "%s/%s", dir, name);
+}
+
+static int cmp_id(const void *x, const void *y) {
+    uint64_t a = *(const uint64_t *)x, b = *(const uint64_t *)y;
+    return (a > b) - (a < b);
+}
+
+static int cr_db_load_tables(cr_db *db) {
+    DIR *dir = opendir(db->path);
+    if (!dir) return -1;
+    struct dirent *ent;
+    uint64_t *ids = NULL;
+    size_t n = 0, cap = 0;
+    while ((ent = readdir(dir)) != NULL) {
+        char *dot = strrchr(ent->d_name, '.');
+        if (!dot || strcmp(dot, ".sst") != 0) continue;
+        if (dot == ent->d_name) continue;
+        char *end = NULL;
+        errno = 0;
+        unsigned long long v = strtoull(ent->d_name, &end, 10);
+        if (errno || end != dot) continue;
+        if (n == cap) {
+            size_t nc = cap ? cap * 2 : 8;
+            uint64_t *p = (uint64_t *)realloc(ids, nc * sizeof(*p));
+            if (!p) break;
+            ids = p; cap = nc;
+        }
+        ids[n++] = (uint64_t)v;
+    }
+    closedir(dir);
+    if (n > 1) qsort(ids, n, sizeof(*ids), cmp_id);
+    db->tables = (cr_sstable **)calloc(n ? n : 1, sizeof(*db->tables));
+    db->ids = (uint64_t *)calloc(n ? n : 1, sizeof(*db->ids));
+    if (!db->tables || !db->ids) { free(ids); return -1; }
+    for (size_t i = 0; i < n; i++) {
+        char name[64], path[1024];
+        snprintf(name, sizeof(name), "%llu.sst", (unsigned long long)ids[i]);
+        cr_db_path(path, sizeof(path), db->path, name);
+        cr_sstable *t = cr_sst_open(path);
+        if (!t) { free(ids); return -1; }
+        size_t at = n - 1 - i; /* newest first */
+        db->tables[at] = t;
+        db->ids[at] = ids[i];
+    }
+    db->ntables = n;
+    db->next_id = n ? ids[n - 1] + 1 : 1;
+    free(ids);
+    return 0;
+}
+
+void cr_options_defaults(cr_options *opt) {
+    memset(opt, 0, sizeof(*opt));
+    opt->memtable_limit = 64 * 1024;
+    opt->sync_wal = 1;
+    opt->bloom_bits_per_key = 10;
+    opt->verify_checksums = 1;
+}
+
+cr_db *cr_db_open_opts(const cr_options *opt) {
+    if (!opt || !opt->path) return NULL;
+    cr_db *db = (cr_db *)calloc(1, sizeof(*db));
+    if (!db) return NULL;
+    db->path = cr_strdup(opt->path);
+    char walname[1024];
+    snprintf(walname, sizeof(walname), "wal.log");
+    db->wal_path = (char *)malloc(strlen(opt->path) + strlen(walname) + 2);
+    if (!db->path || !db->wal_path) { free(db->path); free(db->wal_path); free(db); return NULL; }
+    cr_db_path(db->wal_path, strlen(opt->path) + strlen(walname) + 2, opt->path, walname);
+    db->memtable_limit = opt->memtable_limit ? opt->memtable_limit : 64 * 1024;
+    db->sync_wal = opt->sync_wal;
+    db->bloom_bits_per_key = opt->bloom_bits_per_key ? opt->bloom_bits_per_key : 10;
+    db->verify_checksums = opt->verify_checksums;
+    db->mem = cr_sl_new();
+    if (!db->mem) { free(db->path); free(db->wal_path); free(db); return NULL; }
+    if (mkdir(db->path, 0755) != 0 && errno != EEXIST) {
+        cr_db_seterr(db, "cannot create database directory");
+        cr_db_close(db);
+        return NULL;
+    }
+    if (cr_db_load_tables(db) != 0) {
+        cr_db_seterr(db, "cannot load SSTables");
+        cr_db_close(db);
+        return NULL;
+    }
+    if (cr_db_recover_wal(db) != CR_OK) {
+        cr_db_seterr(db, "cannot replay WAL");
+        cr_db_close(db);
+        return NULL;
+    }
+    return db;
+}
+
+cr_db *cr_db_open(const char *path) {
+    cr_options opt;
+    cr_options_defaults(&opt);
+    opt.path = path;
+    return cr_db_open_opts(&opt);
+}
+
+const char *cr_db_last_error(const cr_db *db) {
+    return db ? db->err : "invalid database handle";
+}
+
+void cr_db_close(cr_db *db) {
+    if (!db) return;
+    if (db->mem && cr_sl_count(db->mem)) (void)cr_db_flush_mem(db);
+    cr_sl_free(db->mem);
+    for (size_t i = 0; i < db->ntables; i++) cr_sst_close(db->tables[i]);
+    free(db->tables); free(db->ids);
+    free(db->path); free(db->wal_path);
+    free(db);
+}

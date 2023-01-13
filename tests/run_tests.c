@@ -9,6 +9,7 @@ int test_bloom(void);
 int test_skiplist(void);
 int test_wal(void);
 int test_sstable(void);
+int test_db(void);
 int test_vec_search(void);
 int test_cmp(void);
 int test_crc_vectors(void);
@@ -28,6 +29,7 @@ int main(void) {
     RUN(test_skiplist);
     RUN(test_wal);
     RUN(test_sstable);
+    RUN(test_db);
     RUN(test_vec_search);
     RUN(test_cmp);
     RUN(test_crc_vectors);
