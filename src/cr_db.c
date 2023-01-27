@@ -156,3 +156,64 @@ void cr_db_close(cr_db *db) {
     free(db->path); free(db->wal_path);
     free(db);
 }
+
+/* --- writes and point reads ------------------------------------------------ */
+static cr_status cr_db_append_wal(cr_db *db, cr_slice key, cr_slice value, int deleted) {
+    int fd = open(db->wal_path, O_WRONLY | O_CREAT | O_APPEND, 0644);
+    if (fd < 0) { cr_db_seterr(db, "cannot open WAL for append"); return CR_IO; }
+    int rc = cr_wal_append(fd, key, value, deleted);
+    if (rc == 0 && db->sync_wal) rc = fsync(fd);
+    close(fd);
+    if (rc != 0) { cr_db_seterr(db, "WAL append failed"); return CR_IO; }
+    return CR_OK;
+}
+
+cr_status cr_db_put(cr_db *db, cr_slice key, cr_slice value) {
+    if (!db || key.len == 0) return CR_INVALID;
+    cr_status st = cr_db_append_wal(db, key, value, 0);
+    if (st != CR_OK) return st;
+    st = cr_sl_put(db->mem, key, value, 0);
+    if (st == CR_OK) {
+        db->mem_bytes += key.len + value.len;
+        if (db->mem_bytes >= db->memtable_limit) return cr_db_flush_mem(db);
+    }
+    return st;
+}
+
+cr_status cr_db_delete(cr_db *db, cr_slice key) {
+    if (!db || key.len == 0) return CR_INVALID;
+    cr_status st = cr_db_append_wal(db, key, cr_slice_empty(), 1);
+    if (st != CR_OK) return st;
+    st = cr_sl_put(db->mem, key, cr_slice_empty(), 1);
+    if (st == CR_OK) {
+        db->mem_bytes += key.len + 4;
+        if (db->mem_bytes >= db->memtable_limit) return cr_db_flush_mem(db);
+    }
+    return st;
+}
+
+cr_status cr_db_get(cr_db *db, cr_slice key, uint8_t **out, size_t *out_len) {
+    if (!db || !out || key.len == 0) return CR_INVALID;
+    *out = NULL; *out_len = 0;
+    cr_slice v; int deleted = 0;
+    if (cr_sl_get(db->mem, key, &v, &deleted) == CR_OK) {
+        if (deleted) return CR_NOT_FOUND;
+        uint8_t *p = (uint8_t *)malloc(v.len ? v.len : 1);
+        if (!p) return CR_ERR;
+        if (v.len) memcpy(p, v.data, v.len);
+        *out = p; *out_len = v.len;
+        return CR_OK;
+    }
+    for (size_t i = 0; i < db->ntables; i++) {
+        cr_slice tv;
+        if (cr_sst_find(db->tables[i], key, &tv, &deleted) == CR_OK) {
+            if (deleted) return CR_NOT_FOUND;
+            uint8_t *p = (uint8_t *)malloc(tv.len ? tv.len : 1);
+            if (!p) return CR_ERR;
+            if (tv.len) memcpy(p, tv.data, tv.len);
+            *out = p; *out_len = tv.len;
+            return CR_OK;
+        }
+    }
+    return CR_NOT_FOUND;
+}
