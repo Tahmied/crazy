@@ -217,3 +217,18 @@ cr_status cr_db_get(cr_db *db, cr_slice key, uint8_t **out, size_t *out_len) {
     }
     return CR_NOT_FOUND;
 }
+
+/* --- recovery ------------------------------------------------------------- */
+static cr_status cr_db_recover_wal(cr_db *db) {
+    cr_wal_log log;
+    if (cr_wal_replay(db->wal_path, &log) != 0) return CR_IO;
+    for (size_t i = 0; i < log.n; i++) {
+        cr_wal_record *rec = &log.items[i];
+        cr_slice key = cr_slice_make(rec->key, rec->klen);
+        cr_slice val = cr_slice_make(rec->val, rec->vlen);
+        if (cr_sl_put(db->mem, key, val, rec->deleted) == CR_OK)
+            db->mem_bytes += rec->klen + rec->vlen + 4;
+    }
+    cr_wal_log_free(&log);
+    return CR_OK;
+}
