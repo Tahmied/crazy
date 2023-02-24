@@ -232,3 +232,50 @@ static cr_status cr_db_recover_wal(cr_db *db) {
     cr_wal_log_free(&log);
     return CR_OK;
 }
+
+/* --- memtable flush ------------------------------------------------------- */
+static cr_status cr_db_flush_mem(cr_db *db) {
+    if (!db || cr_sl_count(db->mem) == 0) return CR_OK;
+    cr_kv *items = NULL;
+    size_t n = 0;
+    cr_sl_to_array(db->mem, &items, &n);
+    if (!items) return CR_ERR;
+    cr_sst_entry *entries = (cr_sst_entry *)calloc(n, sizeof(*entries));
+    if (!entries) { free(items); return CR_ERR; }
+    for (size_t i = 0; i < n; i++) {
+        entries[i].key = items[i].key;
+        entries[i].value = items[i].value;
+        entries[i].deleted = items[i].deleted;
+    }
+    char name[64], path[1024];
+    snprintf(name, sizeof(name), "%llu.sst", (unsigned long long)db->next_id);
+    cr_db_path(path, sizeof(path), db->path, name);
+    if (cr_sst_write(path, entries, n, db->bloom_bits_per_key) != 0) {
+        cr_db_seterr(db, "SSTable write failed");
+        free(entries); free(items);
+        return CR_IO;
+    }
+    cr_sstable *t = cr_sst_open(path);
+    free(entries);
+    if (!t) { free(items); cr_db_seterr(db, "SSTable verification failed"); return CR_IO; }
+    cr_sstable **nt = (cr_sstable **)realloc(db->tables, (db->ntables + 1) * sizeof(*nt));
+    uint64_t *ni = (uint64_t *)realloc(db->ids, (db->ntables + 1) * sizeof(*ni));
+    if (!nt || !ni) { cr_sst_close(t); free(nt); free(ni); free(items); return CR_ERR; }
+    db->tables = nt; db->ids = ni;
+    memmove(db->tables + 1, db->tables, db->ntables * sizeof(*db->tables));
+    memmove(db->ids + 1, db->ids, db->ntables * sizeof(*db->ids));
+    db->tables[0] = t;
+    db->ids[0] = db->next_id++;
+    db->ntables++;
+    free(items);
+    cr_sl_free(db->mem);
+    db->mem = cr_sl_new();
+    db->mem_bytes = 0;
+    (void)cr_wal_truncate(db->wal_path);
+    return CR_OK;
+}
+
+cr_status cr_db_flush(cr_db *db) {
+    if (!db) return CR_INVALID;
+    return cr_db_flush_mem(db);
+}
