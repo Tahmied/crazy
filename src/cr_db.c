@@ -279,3 +279,138 @@ cr_status cr_db_flush(cr_db *db) {
     if (!db) return CR_INVALID;
     return cr_db_flush_mem(db);
 }
+
+/* --- merged iteration ----------------------------------------------------- */
+struct cr_iter {
+    cr_kv *items;
+    size_t n, pos;
+    cr_slice prefix;
+    int has_prefix;
+};
+
+static void cr_kv_free(cr_kv *kv, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        free((void *)kv[i].key.data);
+        free((void *)kv[i].value.data);
+    }
+    free(kv);
+}
+
+static cr_kv cr_kv_dup(const cr_kv *src) {
+    cr_kv dst;
+    dst.key.data = (const uint8_t *)malloc(src->key.len ? src->key.len : 1);
+    dst.key.len = src->key.len;
+    dst.value.data = (const uint8_t *)malloc(src->value.len ? src->value.len : 1);
+    dst.value.len = src->value.len;
+    dst.deleted = src->deleted;
+    if (src->key.len) memcpy((void *)dst.key.data, src->key.data, src->key.len);
+    if (src->value.len) memcpy((void *)dst.value.data, src->value.data, src->value.len);
+    return dst;
+}
+
+struct gather_ctx {
+    cr_kv *items;
+    size_t n, cap;
+};
+
+static int gather_entry(void *p, const cr_sst_entry *e) {
+    struct gather_ctx *g = (struct gather_ctx *)p;
+    if (g->n == g->cap) {
+        size_t nc = g->cap ? g->cap * 2 : 32;
+        cr_kv *q = (cr_kv *)realloc(g->items, nc * sizeof(*q));
+        if (!q) return 1;
+        g->items = q; g->cap = nc;
+    }
+    cr_kv src = { e->key, e->value, e->deleted };
+    g->items[g->n++] = cr_kv_dup(&src);
+    return 0;
+}
+
+static cr_status cr_db_merge_all(cr_db *db, cr_kv **out, size_t *n) {
+    *out = NULL; *n = 0;
+    if (!db) return CR_INVALID;
+    struct gather_ctx g = { NULL, 0, 0 };
+    cr_kv *mem_items = NULL;
+    size_t mem_n = 0;
+    cr_sl_to_array(db->mem, &mem_items, &mem_n);
+    for (size_t i = 0; i < mem_n; i++) {
+        if (g.n == g.cap) {
+            size_t nc = g.cap ? g.cap * 2 : 32;
+            cr_kv *q = (cr_kv *)realloc(g.items, nc * sizeof(*q));
+            if (!q) { free(g.items); free(mem_items); return CR_ERR; }
+            g.items = q; g.cap = nc;
+        }
+        g.items[g.n++] = cr_kv_dup(&mem_items[i]);
+    }
+    free(mem_items);
+    for (size_t t = 0; t < db->ntables; t++)
+        cr_sst_foreach(db->tables[t], &g, gather_entry);
+
+    cr_hashmap *seen = cr_map_new(g.n + 1);
+    if (!seen) { cr_kv_free(g.items, g.n); return CR_ERR; }
+    size_t kept = 0;
+    for (size_t i = 0; i < g.n; i++) {
+        if (cr_map_get(seen, g.items[i].key, NULL) == CR_OK) continue;
+        cr_map_put(seen, g.items[i].key, cr_slice_empty());
+        if (kept != i) g.items[kept] = g.items[i];
+        kept++;
+    }
+    cr_map_free(seen);
+    *out = g.items; *n = kept;
+    return CR_OK;
+}
+
+size_t cr_db_count(cr_db *db) {
+    cr_kv *items = NULL; size_t n = 0;
+    if (cr_db_merge_all(db, &items, &n) != CR_OK) return 0;
+    size_t live = 0;
+    for (size_t i = 0; i < n; i++) if (!items[i].deleted) live++;
+    cr_kv_free(items, n);
+    return live;
+}
+
+static int cmp_kv(const void *x, const void *y) {
+    return cr_slice_cmp(((const cr_kv *)x)->key, ((const cr_kv *)y)->key);
+}
+
+static cr_iter *make_iter(cr_db *db, cr_slice prefix, int has_prefix) {
+    cr_iter *it = (cr_iter *)calloc(1, sizeof(*it));
+    if (!it) return NULL;
+    cr_kv *items = NULL; size_t n = 0;
+    if (cr_db_merge_all(db, &items, &n) != CR_OK) { free(it); return NULL; }
+    size_t kept = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (items[i].deleted) { cr_kv_free(&items[i], 1); continue; }
+        if (has_prefix) {
+            size_t m = prefix.len < items[i].key.len ? prefix.len : items[i].key.len;
+            if (memcmp(prefix.data, items[i].key.data, m) != 0 || prefix.len > items[i].key.len) {
+                cr_kv_free(&items[i], 1);
+                continue;
+            }
+        }
+        if (kept != i) items[kept] = items[i];
+        kept++;
+    }
+    if (kept > 1) qsort(items, kept, sizeof(*items), cmp_kv);
+    it->items = items; it->n = kept;
+    it->prefix = prefix; it->has_prefix = has_prefix;
+    return it;
+}
+
+cr_iter *cr_iter_new(cr_db *db) {
+    return make_iter(db, cr_slice_empty(), 0);
+}
+
+int cr_iter_next(cr_iter *it, cr_slice *key, cr_slice *value) {
+    if (!it || it->pos >= it->n) return 0;
+    cr_kv *kv = &it->items[it->pos++];
+    if (key) *key = kv->key;
+    if (value) *value = kv->value;
+    return 1;
+}
+
+void cr_iter_free(cr_iter *it) {
+    if (!it) return;
+    cr_kv_free(it->items, it->n);
+    free(it);
+}
