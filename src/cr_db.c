@@ -414,3 +414,50 @@ void cr_iter_free(cr_iter *it) {
     cr_kv_free(it->items, it->n);
     free(it);
 }
+
+/* --- compaction ----------------------------------------------------------- */
+cr_status cr_db_compact(cr_db *db) {
+    if (!db) return CR_INVALID;
+    cr_status st = cr_db_flush_mem(db);
+    if (st != CR_OK) return st;
+    cr_kv *items = NULL; size_t n = 0;
+    st = cr_db_merge_all(db, &items, &n);
+    if (st != CR_OK) return st;
+    size_t kept = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (items[i].deleted) { cr_kv_free(&items[i], 1); continue; }
+        if (kept != i) items[kept] = items[i];
+        kept++;
+    }
+    cr_sst_entry *entries = (cr_sst_entry *)calloc(kept ? kept : 1, sizeof(*entries));
+    if (!entries) { cr_kv_free(items, n); return CR_ERR; }
+    for (size_t i = 0; i < kept; i++) {
+        entries[i].key = items[i].key;
+        entries[i].value = items[i].value;
+        entries[i].deleted = 0;
+    }
+    char name[64], path[1024];
+    snprintf(name, sizeof(name), "%llu.sst", (unsigned long long)db->next_id);
+    cr_db_path(path, sizeof(path), db->path, name);
+    st = cr_sst_write(path, entries, kept, db->bloom_bits_per_key);
+    free(entries);
+    if (st != CR_OK) { cr_kv_free(items, n); return st; }
+    for (size_t i = 0; i < db->ntables; i++) {
+        char old[1024];
+        snprintf(name, sizeof(name), "%llu.sst", (unsigned long long)db->ids[i]);
+        cr_db_path(old, sizeof(old), db->path, name);
+        unlink(old);
+        cr_sst_close(db->tables[i]);
+    }
+    cr_sstable *t = cr_sst_open(path);
+    if (!t) { cr_kv_free(items, n); return CR_IO; }
+    free(db->tables); free(db->ids);
+    db->tables = (cr_sstable **)malloc(sizeof(*db->tables));
+    db->ids = (uint64_t *)malloc(sizeof(*db->ids));
+    if (!db->tables || !db->ids) { cr_kv_free(items, n); return CR_ERR; }
+    db->tables[0] = t;
+    db->ids[0] = db->next_id++;
+    db->ntables = 1;
+    cr_kv_free(items, n);
+    return CR_OK;
+}
