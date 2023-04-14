@@ -1,0 +1,31 @@
+# Public API reference
+
+All functions live in `include/crazy.h`. Slices are borrowed views: the caller
+keeps ownership of the underlying bytes. Values returned by `cr_db_get` are
+owned by the caller and must be released with `free`.
+
+## Lifecycle
+
+- `cr_options_defaults(cr_options *)` - fill sensible defaults.
+- `cr_db_open(const char *path)` - open or create a database directory.
+- `cr_db_open_opts(const cr_options *)` - open with explicit options.
+- `cr_db_close(cr_db *)` - flush pending writes and release resources.
+
+## Data operations
+
+- `cr_db_put` - insert or replace a key/value pair.
+- `cr_db_get` - return an owned copy of a value, or `CR_NOT_FOUND`.
+- `cr_db_delete` - write a tombstone for a key.
+- `cr_db_flush` - force the memtable into a new SSTable.
+- `cr_db_compact` - merge all SSTables, dropping obsolete entries.
+- `cr_db_count` - number of live keys.
+
+## Iteration
+
+`cr_iter_new` and `cr_iter_prefix` return an iterator over a stable snapshot of
+live keys in sorted order. Slices returned by `cr_iter_next` remain valid until
+`cr_iter_free`.
+
+## Status codes
+
+`CR_OK`, `CR_NOT_FOUND`, `CR_ERR`, `CR_INVALID`, `CR_IO`.
