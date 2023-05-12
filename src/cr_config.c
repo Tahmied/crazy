@@ -45,6 +45,12 @@ int cr_config_get_int(const cr_config *cfg, const char *key, int fallback) {
     return s ? (int)strtol(s, NULL, 10) : fallback;
 }
 
+int cr_config_get_bool(const cr_config *cfg, const char *key, int fallback) {
+    const char *s = cr_config_get(cfg, key);
+    if (!s) return fallback;
+    return (strcmp(s, "1") == 0 || strcmp(s, "true") == 0 || strcmp(s, "yes") == 0) ? 1 : 0;
+}
+
 void cr_config_free(cr_config *cfg) {
     if (!cfg || !cfg->entries) return;
     cr_map_free((cr_hashmap *)cfg->entries);
