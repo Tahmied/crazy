@@ -15,7 +15,7 @@ static void usage(const char *prog) {
         "  stats           print database statistics\n"
         "  flush           flush the memtable to an SSTable\n"
         "  compact         merge SSTables into one\n"
-        "  verify          check that every table opens cleanly\n",
+        "  verify          check that every table opens cleanly\n  verify-range P  list keys beginning with P\n",
         prog);
 }
 
@@ -79,6 +79,16 @@ int main(int argc, char **argv) {
         rc = cr_db_flush(db);
     } else if (strcmp(cmd, "compact") == 0) {
         rc = cr_db_compact(db);
+    } else if (strcmp(cmd, "verify-range") == 0 && i < argc) {
+        cr_iter *it = cr_iter_prefix(db, cr_slice_cstr(argv[i]));
+        cr_slice k, v;
+        while (cr_iter_next(it, &k, &v)) {
+            fwrite(k.data, 1, k.len, stdout);
+            fputs(" = ", stdout);
+            fwrite(v.data, 1, v.len, stdout);
+            fputc('\n', stdout);
+        }
+        cr_iter_free(it);
     } else if (strcmp(cmd, "verify") == 0) {
         char *report = NULL;
         rc = cr_db_verify(db, &report);
