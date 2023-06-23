@@ -8,7 +8,7 @@ refuse data it does not understand.
 A sequence of records with no file header:
 
 ```
-u32 magic  = 0x52454342 ("BREC")
+u32 magic  = 0x5245434B ("RECK")
 u32 key_len
 u32 val_len          (0xFFFFFFFF marks a tombstone)
 u32 crc32            (over key bytes followed by value bytes)
