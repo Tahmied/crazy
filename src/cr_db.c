@@ -99,7 +99,7 @@ void cr_options_defaults(cr_options *opt) {
     opt->memtable_limit = 64 * 1024;
     opt->sync_wal = 1;
     opt->bloom_bits_per_key = 10;
-    opt->verify_checksums = 1;
+    opt->verify_checksums = 1; /* tables are validated by cr_sst_open */
 }
 
 cr_db *cr_db_open_opts(const cr_options *opt) {

@@ -26,6 +26,11 @@ owned by the caller and must be released with `free`.
 live keys in sorted order. Slices returned by `cr_iter_next` remain valid until
 `cr_iter_free`.
 
+## Integrity
+
+`cr_sst_open` validates the stored CRC32 on every open. The
+`verify_checksums` option is reserved for per-record validation on read.
+
 ## Status codes
 
 `CR_OK`, `CR_NOT_FOUND`, `CR_ERR`, `CR_INVALID`, `CR_IO`.
