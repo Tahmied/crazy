@@ -41,3 +41,9 @@ length of `0xFFFFFFFF` marks a tombstone; such entries carry only the key
 bytes. The index is sorted by key so lookups binary-search it. The Bloom
 filter is consulted first and can reject absent keys without touching the
 index.
+
+## Bloom density
+
+The writer allocates `ceil(8 * (n * bits_per_key + 64) / 8)` bits. With the
+default of 10 bits per key and four hash functions the false-positive rate
+stays below two percent for typical table sizes.
