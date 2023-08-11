@@ -34,3 +34,14 @@ live keys in sorted order. Slices returned by `cr_iter_next` remain valid until
 ## Status codes
 
 `CR_OK`, `CR_NOT_FOUND`, `CR_ERR`, `CR_INVALID`, `CR_IO`.
+
+## Configuration
+
+`cr_config_load` reads `key=value` lines from a file, ignoring blank lines and
+comments beginning with `#`. `cr_config_get_int` and `cr_config_get_bool`
+provide typed access with a caller-supplied fallback.
+
+## Errors
+
+`cr_db_last_error` returns a human-readable description of the most recent
+failure on a handle. It is not thread-safe; use one handle per thread.
