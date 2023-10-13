@@ -9,7 +9,7 @@
 extern "C" {
 #endif
 
-#define CRZY_VERSION "0.9.0"
+#define CRZY_VERSION "0.2.0"
 
 typedef enum {
     CR_OK         = 0,

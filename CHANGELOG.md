@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.2.0 (2023-10-13)
+
+- Full database engine: WAL, memtable, SSTables, iteration and compaction.
+- Command line interface with `put`, `get`, `del`, `list`, `stats`, `compact`.
+- Configuration file support and API documentation.
+- Benchmark target and automated test workflow.
+
+## 0.1.0 (2022-05-20)
+
+- Core containers: vector, hash map, Bloom filter and skip list.
+- Utility layer with CRC32 and FNV-1a hashing.
