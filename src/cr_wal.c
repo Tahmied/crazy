@@ -73,8 +73,8 @@ int cr_wal_replay(const char *path, cr_wal_log *out) {
         }
         if (got != want) {
             free(key); free(val);
-            (void)start;
-            break; /* ignore the torn tail */
+            if (start >= 0) (void)ftruncate(fd, start);
+            break; /* discard the torn tail */
         }
         if (out->n == out->cap) {
             size_t nc = out->cap ? out->cap * 2 : 16;
