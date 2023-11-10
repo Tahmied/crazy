@@ -348,15 +348,20 @@ static cr_status cr_db_merge_all(cr_db *db, cr_kv **out, size_t *n) {
 
     cr_hashmap *seen = cr_map_new(g.n + 1);
     if (!seen) { cr_kv_free(g.items, g.n); return CR_ERR; }
+    cr_kv *out_items = (cr_kv *)malloc((g.n ? g.n : 1) * sizeof(*out_items));
+    if (!out_items) { cr_map_free(seen); cr_kv_free(g.items, g.n); return CR_ERR; }
     size_t kept = 0;
     for (size_t i = 0; i < g.n; i++) {
-        if (cr_map_get(seen, g.items[i].key, NULL) == CR_OK) continue;
+        if (cr_map_get(seen, g.items[i].key, NULL) == CR_OK) {
+            cr_kv_free(&g.items[i], 1);
+            continue;
+        }
         cr_map_put(seen, g.items[i].key, cr_slice_empty());
-        if (kept != i) g.items[kept] = g.items[i];
-        kept++;
+        out_items[kept++] = g.items[i];
     }
     cr_map_free(seen);
-    *out = g.items; *n = kept;
+    free(g.items);
+    *out = out_items; *n = kept;
     return CR_OK;
 }
 
