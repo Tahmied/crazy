@@ -51,6 +51,12 @@ int test_db(void) {
     free(out);
     CHECK_EQ(cr_db_count(db), 1);
     cr_db_close(db);
+    db = cr_db_open(dir);
+    CHECK(db != NULL);
+    CHECK_EQ(cr_db_get(db, cr_slice_cstr("beta"), &out, &n), CR_OK);
+    free(out);
+    CHECK_EQ(cr_db_count(db), 1);
+    cr_db_close(db);
     remove_db(dir);
     return 0;
 }
