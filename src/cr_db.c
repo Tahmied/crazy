@@ -406,6 +406,10 @@ cr_iter *cr_iter_new(cr_db *db) {
     return make_iter(db, cr_slice_empty(), 0);
 }
 
+cr_iter *cr_iter_prefix(cr_db *db, cr_slice prefix) {
+    return make_iter(db, prefix, 1);
+}
+
 int cr_iter_next(cr_iter *it, cr_slice *key, cr_slice *value) {
     if (!it || it->pos >= it->n) return 0;
     cr_kv *kv = &it->items[it->pos++];
