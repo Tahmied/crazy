@@ -40,3 +40,19 @@ bit tests and avoids all I/O for keys that are definitely absent. A positive
 answer binary-searches the in-memory index (O(log n) comparisons) and returns a
 slice pointing into the file buffer. The whole table is read at open time,
 which trades memory for predictable latency on spinning disks.
+
+## Durability and recovery
+
+A `put` appends a checksummed record to the WAL and, when `sync_wal` is set,
+calls `fsync` before the memtable is touched. If the process dies at this
+point, reopening the directory replays every complete WAL record into a fresh
+memtable.
+
+Flushing writes a complete SSTable to a temporary file, fsyncs the file and the
+directory, renames it into place, then truncates the WAL. Because the rename
+happens first, a crash anywhere in the sequence leaves either the old WAL or
+the new table - never neither.
+
+Compaction writes one replacement table before unlinking the old ones, so the
+database is readable throughout the merge. Tombstones are retained until
+compaction, at which point they can be dropped because no older table remains.
