@@ -470,3 +470,18 @@ cr_status cr_db_compact(cr_db *db) {
     cr_kv_free(items, n);
     return CR_OK;
 }
+
+/* --- diagnostics ---------------------------------------------------------- */
+uint64_t cr_db_estimate_size(cr_db *db) {
+    if (!db) return 0;
+    uint64_t total = 0;
+    struct stat st;
+    char name[64], path[1024];
+    for (size_t i = 0; i < db->ntables; i++) {
+        snprintf(name, sizeof(name), "%llu.sst", (unsigned long long)db->ids[i]);
+        cr_db_path(path, sizeof(path), db->path, name);
+        if (stat(path, &st) == 0) total += (uint64_t)st.st_size;
+    }
+    if (stat(db->wal_path, &st) == 0) total += (uint64_t)st.st_size;
+    return total;
+}

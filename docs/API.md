@@ -20,6 +20,10 @@ owned by the caller and must be released with `free`.
 - `cr_db_compact` - merge all SSTables, dropping obsolete entries.
 - `cr_db_count` - number of live keys.
 
+## Diagnostics
+
+`cr_db_estimate_size` adds up the byte sizes of every SSTable and the WAL.
+
 ## Iteration
 
 `cr_iter_new` and `cr_iter_prefix` return an iterator over a stable snapshot of
