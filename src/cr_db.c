@@ -485,3 +485,37 @@ uint64_t cr_db_estimate_size(cr_db *db) {
     if (stat(db->wal_path, &st) == 0) total += (uint64_t)st.st_size;
     return total;
 }
+
+cr_status cr_db_verify(cr_db *db, char **report) {
+    if (!db) return CR_INVALID;
+    if (report) *report = NULL;
+    size_t bad = 0;
+    char text[512];
+    int off = snprintf(text, sizeof(text), "tables: %zu\n", db->ntables);
+    char name[64], path[1024];
+    for (size_t i = 0; i < db->ntables; i++) {
+        snprintf(name, sizeof(name), "%llu.sst", (unsigned long long)db->ids[i]);
+        cr_db_path(path, sizeof(path), db->path, name);
+        int fd = open(path, O_RDONLY);
+        int ok = 0;
+        if (fd >= 0) {
+            struct stat st;
+            if (fstat(fd, &st) == 0 && st.st_size >= 36) {
+                size_t len = (size_t)st.st_size;
+                uint8_t *buf = (uint8_t *)malloc(len);
+                if (buf && cr_read_exact(fd, buf, len) == 0) {
+                    ok = (memcmp(buf, "CRZYSST\0", 8) == 0 &&
+                          cr_crc32(buf + 36, len - 36) == cr_le32(buf + 32));
+                }
+                free(buf);
+            }
+            close(fd);
+        }
+        if (!ok) bad++;
+        if (off < (int)sizeof(text))
+            off += snprintf(text + off, sizeof(text) - (size_t)off,
+                            "  %s: %s\n", name, ok ? "ok" : "CORRUPT");
+    }
+    if (report) *report = cr_strdup(text);
+    return bad ? CR_IO : CR_OK;
+}

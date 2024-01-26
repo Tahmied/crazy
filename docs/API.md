@@ -30,6 +30,8 @@ owned by the caller and must be released with `free`.
 live keys in sorted order. Slices returned by `cr_iter_next` remain valid until
 `cr_iter_free`.
 
+`cr_db_verify` re-reads each table header and CRC, returning a report string that the caller must free.
+
 ## Integrity
 
 `cr_sst_open` validates the stored CRC32 on every open. The
