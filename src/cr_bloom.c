@@ -2,8 +2,12 @@
 #include "util.h"
 
 static void bloom_hashes(cr_slice key, uint64_t *h1, uint64_t *h2) {
-    *h1 = cr_fnv1a64(key.data, key.len);
-    *h2 = (*h1 >> 33) | 1ULL;
+    /* FNV-1a's avalanche is weak for short keys; mix the tail once. */
+    uint64_t h = cr_fnv1a64(key.data, key.len);
+    h ^= h >> 27;
+    h *= 0x94D049BB133111EBULL;
+    *h1 = h;
+    *h2 = ((h >> 33) | 1ULL) * 0x9E3779B97F4A7C15ULL;
 }
 
 void cr_bloom_init(cr_bloom *b, uint8_t *bits, size_t nbits, unsigned k) {
