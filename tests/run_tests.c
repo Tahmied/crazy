@@ -11,6 +11,7 @@ int test_wal(void);
 int test_sstable(void);
 int test_db(void);
 int test_config(void);
+int test_bloom_fp(void);
 int test_vec_search(void);
 int test_cmp(void);
 int test_crc_vectors(void);
@@ -32,6 +33,7 @@ int main(void) {
     RUN(test_sstable);
     RUN(test_db);
     RUN(test_config);
+    RUN(test_bloom_fp);
     RUN(test_vec_search);
     RUN(test_cmp);
     RUN(test_crc_vectors);
