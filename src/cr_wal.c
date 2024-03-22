@@ -46,6 +46,7 @@ int cr_wal_replay(const char *path, cr_wal_log *out) {
     for (;;) {
         off_t start = lseek(fd, 0, SEEK_CUR);
         int rc = cr_read_exact(fd, hdr, REC_HDR);
+        if (rc == 1 && start >= 0) { (void)ftruncate(fd, start); break; }
         if (rc != 0) break;
         if (cr_le32(hdr) != WAL_MAGIC) break;
         uint32_t klen = cr_le32(hdr + 4), vlen = cr_le32(hdr + 8);
