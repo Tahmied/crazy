@@ -519,3 +519,12 @@ cr_status cr_db_verify(cr_db *db, char **report) {
     if (report) *report = cr_strdup(text);
     return bad ? CR_IO : CR_OK;
 }
+
+cr_status cr_db_sync(cr_db *db) {
+    if (!db) return CR_INVALID;
+    int fd = open(db->wal_path, O_RDONLY);
+    if (fd < 0) return CR_OK; /* nothing to sync */
+    int rc = fsync(fd);
+    close(fd);
+    return rc == 0 ? CR_OK : CR_IO;
+}

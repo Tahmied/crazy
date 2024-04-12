@@ -20,6 +20,10 @@ owned by the caller and must be released with `free`.
 - `cr_db_compact` - merge all SSTables, dropping obsolete entries.
 - `cr_db_count` - number of live keys.
 
+## Durability control
+
+`cr_db_sync` flushes the WAL file descriptor contents to stable storage.
+
 ## Diagnostics
 
 `cr_db_estimate_size` adds up the byte sizes of every SSTable and the WAL.
