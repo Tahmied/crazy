@@ -56,3 +56,12 @@ the new table - never neither.
 Compaction writes one replacement table before unlinking the old ones, so the
 database is readable throughout the merge. Tombstones are retained until
 compaction, at which point they can be dropped because no older table remains.
+
+### Failure windows
+
+| Moment of failure | State after restart |
+| ----------------- | ------------------- |
+| During WAL append  | Record replayed if its CRC is intact; torn tail discarded. |
+| During flush       | Old WAL still present, so all writes are replayed. |
+| After rename       | New table visible; WAL truncation may be pending (harmless duplicates). |
+| During compaction  | Old tables remain until the replacement is complete. |
