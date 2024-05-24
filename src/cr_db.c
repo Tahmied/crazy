@@ -528,3 +528,34 @@ cr_status cr_db_sync(cr_db *db) {
     close(fd);
     return rc == 0 ? CR_OK : CR_IO;
 }
+
+cr_status cr_db_backup(cr_db *db, const char *dest) {
+    if (!db || !dest) return CR_INVALID;
+    if (mkdir(dest, 0755) != 0 && errno != EEXIST) return CR_IO;
+    char name[64], src[1024], dst[1024];
+    for (size_t i = 0; i < db->ntables; i++) {
+        snprintf(name, sizeof(name), "%llu.sst", (unsigned long long)db->ids[i]);
+        cr_db_path(src, sizeof(src), db->path, name);
+        cr_db_path(dst, sizeof(dst), dest, name);
+        int in = open(src, O_RDONLY), out = open(dst, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (in < 0 || out < 0) { if (in >= 0) close(in); if (out >= 0) close(out); return CR_IO; }
+        uint8_t buf[16384];
+        ssize_t n;
+        while ((n = read(in, buf, sizeof(buf))) > 0)
+            if (cr_write_all(out, buf, (size_t)n) != 0) { close(in); close(out); return CR_IO; }
+        close(in); close(out);
+    }
+    cr_db_path(src, sizeof(src), db->path, "wal.log");
+    cr_db_path(dst, sizeof(dst), dest, "wal.log");
+    int in = open(src, O_RDONLY);
+    if (in >= 0) {
+        int out = open(dst, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (out < 0) { close(in); return CR_IO; }
+        uint8_t buf[16384];
+        ssize_t n;
+        while ((n = read(in, buf, sizeof(buf))) > 0)
+            if (cr_write_all(out, buf, (size_t)n) != 0) { close(in); close(out); return CR_IO; }
+        close(in); close(out);
+    }
+    return CR_OK;
+}

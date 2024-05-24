@@ -24,6 +24,10 @@ owned by the caller and must be released with `free`.
 
 `cr_db_sync` flushes the WAL file descriptor contents to stable storage.
 
+## Backup
+
+`cr_db_backup` copies all tables and the WAL into a destination directory that can be opened as a standalone database.
+
 ## Diagnostics
 
 `cr_db_estimate_size` adds up the byte sizes of every SSTable and the WAL.
