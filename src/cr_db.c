@@ -169,7 +169,8 @@ static cr_status cr_db_append_wal(cr_db *db, cr_slice key, cr_slice value, int d
 }
 
 cr_status cr_db_put(cr_db *db, cr_slice key, cr_slice value) {
-    if (!db || key.len == 0) return CR_INVALID;
+    if (!db || key.len == 0 || key.len > (1u << 18) || value.len > (1u << 24))
+        return CR_INVALID;
     cr_status st = cr_db_append_wal(db, key, value, 0);
     if (st != CR_OK) return st;
     st = cr_sl_put(db->mem, key, value, 0);
