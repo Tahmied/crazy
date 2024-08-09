@@ -98,7 +98,7 @@ int main(int argc, char **argv) {
         rc = 2;
     }
     if (rc != 0 && rc != CR_NOT_FOUND)
-        fprintf(stderr, "ckv: %s\n", cr_db_last_error(db));
+        fprintf(stderr, "ckv: %s failed: %s\n", cmd, cr_db_last_error(db));
     cr_db_close(db);
     return rc < 0 ? 1 : rc;
 }
