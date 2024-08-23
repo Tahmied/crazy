@@ -15,7 +15,7 @@ static void usage(const char *prog) {
         "  stats           print database statistics\n"
         "  flush           flush the memtable to an SSTable\n"
         "  compact         merge SSTables into one\n"
-        "  verify          check that every table opens cleanly\n  verify-range P  list keys beginning with P\n",
+        "  verify          check that every table opens cleanly\n  verify-range P  list keys beginning with P\n  --config FILE   load memtable_limit, sync_wal, bloom_bits_per_key\n",
         prog);
 }
 
