@@ -30,6 +30,11 @@ make test
 | `docs/`     | Design and format documentation          |
 | `scripts/`  | Benchmarks and maintenance helpers       |
 
+## Installation
+
+`make install` copies the headers and static library to `PREFIX` (default
+`/usr/local`). A `crazy.pc` file is provided for `pkg-config`.
+
 ## License
 
 MIT. See `LICENSE`.
