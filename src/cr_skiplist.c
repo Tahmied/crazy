@@ -10,6 +10,7 @@ static unsigned char *dup_bytes(const uint8_t *p, size_t n) {
 }
 
 static int random_level(cr_skiplist *sl) {
+    if (sl->seed == 0) sl->seed = 0x9E3779B9u;
     int lvl = 1;
     while (lvl < CR_SL_MAX_LEVEL && (cr_xorshift32(&sl->seed) & 3u) == 0)
         lvl++;
