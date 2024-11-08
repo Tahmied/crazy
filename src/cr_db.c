@@ -492,7 +492,8 @@ cr_status cr_db_verify(cr_db *db, char **report) {
     if (report) *report = NULL;
     size_t bad = 0;
     char text[512];
-    int off = snprintf(text, sizeof(text), "tables: %zu\n", db->ntables);
+    int off = snprintf(text, sizeof(text), "tables: %zu\nlive keys: %zu\n",
+                       db->ntables, cr_db_count(db));
     char name[64], path[1024];
     for (size_t i = 0; i < db->ntables; i++) {
         snprintf(name, sizeof(name), "%llu.sst", (unsigned long long)db->ids[i]);

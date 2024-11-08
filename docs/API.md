@@ -24,6 +24,8 @@ owned by the caller and must be released with `free`.
 
 `cr_db_sync` flushes the WAL file descriptor contents to stable storage.
 
+`cr_db_verify` writes a per-table report that includes the live-key count.
+
 ## Backup
 
 `cr_db_backup` copies all tables and the WAL into a destination directory that can be opened as a standalone database.
