@@ -65,3 +65,11 @@ compaction, at which point they can be dropped because no older table remains.
 | During flush       | Old WAL still present, so all writes are replayed. |
 | After rename       | New table visible; WAL truncation may be pending (harmless duplicates). |
 | During compaction  | Old tables remain until the replacement is complete. |
+
+### WAL truncation window
+
+Truncation is intentionally the last step of a flush. If the process stops
+between table rename and truncation, replay re-applies records that are already
+present in the new table; the merge logic de-duplicates by key so the result is
+identical. This is a deliberate trade: replaying extra records is safe,
+whereas truncating first could lose acknowledged writes.
