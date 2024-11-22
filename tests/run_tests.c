@@ -17,6 +17,7 @@ int test_prefix(void);
 int test_backup(void);
 int test_rng(void);
 int test_large(void);
+int test_corrupt(void);
 int test_vec_search(void);
 int test_cmp(void);
 int test_crc_vectors(void);
@@ -44,6 +45,7 @@ int main(void) {
     RUN(test_backup);
     RUN(test_rng);
     RUN(test_large);
+    RUN(test_corrupt);
     RUN(test_vec_search);
     RUN(test_cmp);
     RUN(test_crc_vectors);
