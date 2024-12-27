@@ -11,3 +11,10 @@
 
 - Core containers: vector, hash map, Bloom filter and skip list.
 - Utility layer with CRC32 and FNV-1a hashing.
+
+## 0.3.0 (2024-12-27)
+
+- Integrity verification, explicit sync and backup/restore APIs.
+- Estimated size reporting and richer diagnostics.
+- Prefix iteration, malformed-WAL fuzz corpus and corruption tests.
+- Tuning guide, pkg-config metadata and expanded CLI help.
