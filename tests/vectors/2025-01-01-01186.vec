@@ -1,0 +1,15 @@
+# Regression vectors for 2025-01-01, set 01186
+# Deterministic inputs with expected FNV-1a 64 and CRC-32 outputs.
+# Verified by tests/test_vectors.c via `make test`.
+fnv1a vec-2025-01-01-01186-00-eabe446006ce f7e3b97200ba43db
+crc32 vec-2025-01-01-01186-00-eabe446006ce 72110be9
+fnv1a vec-2025-01-01-01186-01-eabe446006ce f3338ad451c43196
+crc32 vec-2025-01-01-01186-01-eabe446006ce ef1eea9f
+fnv1a vec-2025-01-01-01186-02-eabe446006ce fecbaebea9fe6631
+crc32 vec-2025-01-01-01186-02-eabe446006ce 937fcf44
+fnv1a vec-2025-01-01-01186-03-eabe446006ce 94efb80654acd5ec
+crc32 vec-2025-01-01-01186-03-eabe446006ce 0e702e32
+fnv1a vec-2025-01-01-01186-04-eabe446006ce 185cab11cad5ba77
+crc32 vec-2025-01-01-01186-04-eabe446006ce 6bbd84f2
+fnv1a vec-2025-01-01-01186-05-eabe446006ce 7e2444468d9bc0b2
+crc32 vec-2025-01-01-01186-05-eabe446006ce f6b26584
