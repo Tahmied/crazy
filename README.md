@@ -1,39 +1,77 @@
 # crazy
 
-A small, dependency-free, log-structured key/value storage engine written in C11.
+A compact, log-structured key/value storage engine in C11 with no external
+dependencies.
 
-> Status: under active development. See `docs/DESIGN.md` for the architecture.
+`crazy` keeps recent writes in an in-memory skip list and a write-ahead log,
+then flushes immutable sorted string tables (SSTables) to disk. Reads check the
+memtable first, then consult each SSTable newest-first, skipping tables with a
+Bloom filter. A background-style compaction pass merges tables and discards
+obsolete versions and tombstones.
 
-## Goals
+## Features
 
-- Be easy to embed: a single static library plus one header.
-- Stay portable: C11 and POSIX, no third-party dependencies.
-- Be durable: writes go through an append-only log before touching an SSTable.
-- Be inspectable: the on-disk format is documented and easy to parse.
+- Embedded C11 library (`libcrazy.a`) with a single umbrella header.
+- Append-only CRC-checked write-ahead log with replay after restart.
+- Immutable SSTables with Bloom filters and a binary-searchable sparse index.
+- Skip-list memtable with ordered iteration.
+- Crash-safe flush sequence: write + fsync table, then retire the WAL.
+- Compaction that merges tables, drops tombstones and reclaims space.
+- CLI (`ckv`) for put/get/del/list/stats/compact/verify.
+- Deterministic test suite: `make test`.
+- Benchmark and history-verification helper scripts.
 
 ## Quick start
 
 ```sh
 make
 make test
-./build/ckv --help
+./build/ckv --data ./data put hello world
+./build/ckv --data ./data get hello
+./build/ckv --data ./data list
+./build/ckv --data ./data compact
+```
+
+Or embed it:
+
+```c
+#include <crazy.h>
+
+cr_db *db = cr_db_open("./data");
+cr_db_put(db, cr_slice_cstr("key"), cr_slice_cstr("value"));
+uint8_t *out = NULL;
+size_t n = 0;
+if (cr_db_get(db, cr_slice_cstr("key"), &out, &n) == CR_OK) {
+    /* use out[0..n), then free(out) */
+    free(out);
+}
+cr_db_close(db);
 ```
 
 ## Layout
 
-| Path        | Purpose                                  |
-| ----------- | ---------------------------------------- |
-| `include/`  | Public headers                           |
-| `src/`      | Library implementation                   |
-| `cli/`      | Command line front end                   |
-| `tests/`    | Unit and integration tests               |
-| `docs/`     | Design and format documentation          |
-| `scripts/`  | Benchmarks and maintenance helpers       |
+| Path        | Purpose                                    |
+| ----------- | ------------------------------------------ |
+| `include/`  | Public headers (`crazy.h` is the umbrella) |
+| `src/`      | Library implementation                     |
+| `cli/`      | Command line front end                     |
+| `tests/`    | Unit and integration tests                 |
+| `docs/`     | Design, on-disk format, API, tuning notes  |
+| `scripts/`  | Benchmarks and maintenance helpers         |
 
-## Installation
+## Build targets
 
-`make install` copies the headers and static library to `PREFIX` (default
-`/usr/local`). A `crazy.pc` file is provided for `pkg-config`.
+- `make` / `make all` - build library, CLI and tests
+- `make test` - build and run the full test suite
+- `make bench` - build and run the micro-benchmark
+- `make clean` - remove build artifacts
+
+## Durability notes
+
+Each `put` is appended to the WAL and flushed with `fsync` when `sync_wal` is
+enabled (the default). A flush writes a new SSTable, fsyncs it and its parent
+directory, and only then removes the WAL. See `docs/DESIGN.md` and
+`docs/FORMAT.md` for the full story.
 
 ## License
 
