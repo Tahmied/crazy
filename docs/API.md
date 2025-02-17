@@ -61,3 +61,10 @@ provide typed access with a caller-supplied fallback.
 
 `cr_db_last_error` returns a human-readable description of the most recent
 failure on a handle. It is not thread-safe; use one handle per thread.
+
+## Iterator snapshots
+
+An iterator captures a merged snapshot at creation time. Keys and values
+returned by `cr_iter_next` borrow from that snapshot: they remain valid until
+`cr_iter_free` is called, and writes to the database afterwards do not change
+what an existing iterator sees.
