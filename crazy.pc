@@ -4,6 +4,6 @@ libdir=${prefix}/lib
 
 Name: crazy
 Description: Tiny log-structured key/value engine
-Version: 0.3.0
+Version: 0.3.1
 Cflags: -I${includedir}
 Libs: -L${libdir} -lcrazy

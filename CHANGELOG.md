@@ -18,3 +18,8 @@
 - Estimated size reporting and richer diagnostics.
 - Prefix iteration, malformed-WAL fuzz corpus and corruption tests.
 - Tuning guide, pkg-config metadata and expanded CLI help.
+
+## 0.3.1 (2025-02-21)
+
+- Final documentation refresh, CLI smoke test and timestamp notes.
+- No API changes; the test suite is the release gate.
