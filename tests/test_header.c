@@ -1,5 +1,6 @@
 #include "test.h"
 #include "cr_sstable.h"
+#include "util.h"
 #include <fcntl.h>
 #include <string.h>
 #include <unistd.h>

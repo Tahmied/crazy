@@ -3,6 +3,7 @@
 int cr_test_failures = 0;
 
 int test_crc32(void);
+int test_slice_basic(void);
 int test_vector(void);
 int test_hashmap(void);
 int test_bloom(void);

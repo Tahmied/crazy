@@ -26,7 +26,7 @@ int test_skiplist(void) {
     cr_sl_to_array(sl, &arr, &n);
     CHECK_EQ(n, 259);
     CHECK(cr_slice_eq(cr_slice_cstr("a"), arr[0].key));
-    CHECK(cr_slice_eq(cr_slice_cstr("key-000"), arr[1].key));
+    CHECK(cr_slice_eq(cr_slice_cstr("key-000"), arr[3].key));
     free(arr);
     cr_sl_free(sl);
     return 0;

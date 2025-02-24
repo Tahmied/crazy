@@ -289,11 +289,15 @@ struct cr_iter {
     int has_prefix;
 };
 
+static void cr_kv_release(cr_kv *kv) {
+    free((void *)kv->key.data);
+    free((void *)kv->value.data);
+    kv->key.data = NULL;
+    kv->value.data = NULL;
+}
+
 static void cr_kv_free(cr_kv *kv, size_t n) {
-    for (size_t i = 0; i < n; i++) {
-        free((void *)kv[i].key.data);
-        free((void *)kv[i].value.data);
-    }
+    for (size_t i = 0; i < n; i++) cr_kv_release(&kv[i]);
     free(kv);
 }
 
@@ -354,7 +358,7 @@ static cr_status cr_db_merge_all(cr_db *db, cr_kv **out, size_t *n) {
     size_t kept = 0;
     for (size_t i = 0; i < g.n; i++) {
         if (cr_map_get(seen, g.items[i].key, NULL) == CR_OK) {
-            cr_kv_free(&g.items[i], 1);
+            cr_kv_release(&g.items[i]);
             continue;
         }
         cr_map_put(seen, g.items[i].key, cr_slice_empty());
@@ -386,15 +390,19 @@ static cr_iter *make_iter(cr_db *db, cr_slice prefix, int has_prefix) {
     if (cr_db_merge_all(db, &items, &n) != CR_OK) { free(it); return NULL; }
     size_t kept = 0;
     for (size_t i = 0; i < n; i++) {
-        if (items[i].deleted) { cr_kv_free(&items[i], 1); continue; }
+        if (items[i].deleted) { cr_kv_release(&items[i]); continue; }
         if (has_prefix) {
             size_t m = prefix.len < items[i].key.len ? prefix.len : items[i].key.len;
             if (memcmp(prefix.data, items[i].key.data, m) != 0 || prefix.len > items[i].key.len) {
-                cr_kv_free(&items[i], 1);
+                cr_kv_release(&items[i]);
                 continue;
             }
         }
-        if (kept != i) items[kept] = items[i];
+        if (kept != i) {
+            items[kept] = items[i];
+            items[i].key.data = NULL;
+            items[i].value.data = NULL;
+        }
         kept++;
     }
     if (kept > 1) qsort(items, kept, sizeof(*items), cmp_kv);
@@ -435,8 +443,12 @@ cr_status cr_db_compact(cr_db *db) {
     if (st != CR_OK) return st;
     size_t kept = 0;
     for (size_t i = 0; i < n; i++) {
-        if (items[i].deleted) { cr_kv_free(&items[i], 1); continue; }
-        if (kept != i) items[kept] = items[i];
+        if (items[i].deleted) { cr_kv_release(&items[i]); continue; }
+        if (kept != i) {
+            items[kept] = items[i];
+            items[i].key.data = NULL;
+            items[i].value.data = NULL;
+        }
         kept++;
     }
     cr_sst_entry *entries = (cr_sst_entry *)calloc(kept ? kept : 1, sizeof(*entries));

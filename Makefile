@@ -36,7 +36,7 @@ $(CLI): cli/main.c $(LIB) | $(BUILD)
 	$(CC) $(CFLAGS) $(CPPFLAGS) $< $(LIB) $(LDFLAGS) -o $@
 
 $(TEST): $(TEST_OBJS) $(LIB)
-	$(CC) $(CFLAGS) $(CPPFLAGS) $^ $(LIB) $(LDFLAGS) -o $@
+	$(CC) $(CFLAGS) $(CPPFLAGS) $^ $(LDFLAGS) -o $@
 
 $(BENCH): src/bench.c $(LIB) | $(BUILD)
 	$(CC) $(CFLAGS) $(CPPFLAGS) $< $(LIB) $(LDFLAGS) -o $@

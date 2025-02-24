@@ -1,4 +1,5 @@
 #include "cr_sstable.h"
+#include "cr_bloom.h"
 #include "util.h"
 #include <fcntl.h>
 #include <stdio.h>
@@ -154,6 +155,7 @@ int cr_sst_write(const char *path, const cr_sst_entry *entries, size_t n, int bi
             off += vl;
         }
     }
+    memcpy(buf + HDR, bloom, bloom_bytes);
     memcpy(buf, SST_MAGIC, 8);
     cr_put_le32(buf + 8, 1);
     cr_put_le32(buf + 12, (uint32_t)n);

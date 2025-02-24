@@ -10,12 +10,6 @@
 #define MAX_KEY   (1u << 20)
 #define MAX_VAL   (1u << 24)
 
-static unsigned char *dup_bytes(const uint8_t *p, size_t n) {
-    unsigned char *q = (unsigned char *)malloc(n ? n : 1);
-    if (q && n) memcpy(q, p, n);
-    return q;
-}
-
 int cr_wal_append(int fd, cr_slice key, cr_slice value, int deleted) {
     if (key.len == 0 || key.len > MAX_KEY || value.len > MAX_VAL) return -1;
     uint8_t hdr[REC_HDR];
