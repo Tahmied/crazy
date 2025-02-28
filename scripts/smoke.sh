@@ -13,6 +13,6 @@ test "$("$CLI" --data "$DIR" get beta)" = two
 "$CLI" --data "$DIR" flush
 test "$("$CLI" --data "$DIR" get beta)" = two
 "$CLI" --data "$DIR" compact
-test "$("$CLI" --data "$DIR" count)" = 1 || true
+test "$("$CLI" --data "$DIR" stats | awk '/live keys/ {print $3}')" = 1
 test "$("$CLI" --data "$DIR" verify)"
 echo "smoke: ok"
