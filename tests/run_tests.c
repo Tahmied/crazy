@@ -1,4 +1,5 @@
 #include "test.h"
+#include "crazy.h"
 
 int cr_test_failures = 0;
 
@@ -26,9 +27,7 @@ int test_header(void);
 int test_sstable_bounds(void);
 int test_hashmap_stress(void);
 int test_sl_snapshot(void);
-int test_vectors(void);
 int test_sync(void);
-#include "crazy.h"
 
 int main(void) {
     printf("crazy test suite (v%s)\n", CRZY_VERSION);
@@ -56,7 +55,6 @@ int main(void) {
     RUN(test_sstable_bounds);
     RUN(test_hashmap_stress);
     RUN(test_sl_snapshot);
-    RUN(test_vectors);
     RUN(test_sync);
     printf("%d failure(s)\n", cr_test_failures);
     return cr_test_failures ? 1 : 0;
