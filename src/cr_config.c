@@ -10,7 +10,7 @@ int cr_config_load(const char *path, cr_config *cfg) {
     cfg->entries = cr_map_new(16);
     if (!cfg->entries) return -1;
     FILE *f = fopen(path, "r");
-    if (!f) return -1;
+    if (!f) { cr_config_free(cfg); return -1; }
     char line[512];
     while (fgets(line, sizeof(line), f)) {
         char *p = line;

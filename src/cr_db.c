@@ -21,7 +21,6 @@ struct cr_db {
     size_t memtable_limit;
     int sync_wal;
     int bloom_bits_per_key;
-    int verify_checksums;
     cr_skiplist *mem;
     size_t mem_bytes;
     cr_sstable **tables;   /* newest first */
@@ -99,7 +98,6 @@ void cr_options_defaults(cr_options *opt) {
     opt->memtable_limit = 64 * 1024;
     opt->sync_wal = 1;
     opt->bloom_bits_per_key = 10;
-    opt->verify_checksums = 1; /* tables are validated by cr_sst_open */
 }
 
 cr_db *cr_db_open_opts(const cr_options *opt) {
@@ -115,7 +113,6 @@ cr_db *cr_db_open_opts(const cr_options *opt) {
     db->memtable_limit = opt->memtable_limit ? opt->memtable_limit : 64 * 1024;
     db->sync_wal = opt->sync_wal;
     db->bloom_bits_per_key = opt->bloom_bits_per_key ? opt->bloom_bits_per_key : 10;
-    db->verify_checksums = opt->verify_checksums;
     db->mem = cr_sl_new();
     if (!db->mem) { free(db->path); free(db->wal_path); free(db); return NULL; }
     if (mkdir(db->path, 0755) != 0 && errno != EEXIST) {
@@ -464,6 +461,18 @@ cr_status cr_db_compact(cr_db *db) {
     st = cr_sst_write(path, entries, kept, db->bloom_bits_per_key);
     free(entries);
     if (st != CR_OK) { cr_kv_free(items, n); return st; }
+
+    /* Validate and allocate the replacement before retiring any old table. */
+    cr_sstable *t = cr_sst_open(path);
+    if (!t) { cr_kv_free(items, n); return CR_IO; }
+    cr_sstable **nt = (cr_sstable **)malloc(sizeof(*nt));
+    uint64_t *ni = (uint64_t *)malloc(sizeof(*ni));
+    if (!nt || !ni) {
+        cr_sst_close(t); free(nt); free(ni);
+        cr_kv_free(items, n);
+        return CR_ERR;
+    }
+
     for (size_t i = 0; i < db->ntables; i++) {
         char old[1024];
         snprintf(name, sizeof(name), "%llu.sst", (unsigned long long)db->ids[i]);
@@ -471,12 +480,9 @@ cr_status cr_db_compact(cr_db *db) {
         unlink(old);
         cr_sst_close(db->tables[i]);
     }
-    cr_sstable *t = cr_sst_open(path);
-    if (!t) { cr_kv_free(items, n); return CR_IO; }
     free(db->tables); free(db->ids);
-    db->tables = (cr_sstable **)malloc(sizeof(*db->tables));
-    db->ids = (uint64_t *)malloc(sizeof(*db->ids));
-    if (!db->tables || !db->ids) { cr_kv_free(items, n); return CR_ERR; }
+    db->tables = nt;
+    db->ids = ni;
     db->tables[0] = t;
     db->ids[0] = db->next_id++;
     db->ntables = 1;
@@ -503,11 +509,13 @@ cr_status cr_db_verify(cr_db *db, char **report) {
     if (!db) return CR_INVALID;
     if (report) *report = NULL;
     size_t bad = 0;
-    char text[512];
-    int off = snprintf(text, sizeof(text), "tables: %zu\nlive keys: %zu\n",
+    size_t cap = 128 + db->ntables * 96;
+    char *text = (char *)malloc(cap);
+    if (!text) return CR_ERR;
+    int off = snprintf(text, cap, "tables: %zu\nlive keys: %zu\n",
                        db->ntables, cr_db_count(db));
     char name[64], path[1024];
-    for (size_t i = 0; i < db->ntables; i++) {
+    for (size_t i = 0; i < db->ntables && off < (int)cap; i++) {
         snprintf(name, sizeof(name), "%llu.sst", (unsigned long long)db->ids[i]);
         cr_db_path(path, sizeof(path), db->path, name);
         int fd = open(path, O_RDONLY);
@@ -526,11 +534,11 @@ cr_status cr_db_verify(cr_db *db, char **report) {
             close(fd);
         }
         if (!ok) bad++;
-        if (off < (int)sizeof(text))
-            off += snprintf(text + off, sizeof(text) - (size_t)off,
-                            "  %s: %s\n", name, ok ? "ok" : "CORRUPT");
+        off += snprintf(text + off, cap - (size_t)off,
+                        "  %s: %s\n", name, ok ? "ok" : "CORRUPT");
     }
-    if (report) *report = cr_strdup(text);
+    if (report) *report = text;
+    else free(text);
     return bad ? CR_IO : CR_OK;
 }
 

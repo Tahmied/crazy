@@ -38,8 +38,6 @@ typedef struct {
     size_t memtable_limit;     /* bytes before a memtable flush   */
     int sync_wal;              /* fsync every WAL append          */
     int bloom_bits_per_key;    /* Bloom filter density            */
-    int verify_checksums;      /* validate SSTable CRC on open    */
-    int prefix_iteration;      /* cr_iter_prefix filter enabled   */
 } cr_options;
 
 void cr_options_defaults(cr_options *opt);

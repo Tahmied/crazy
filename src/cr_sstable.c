@@ -57,15 +57,26 @@ cr_sstable *cr_sst_open(const char *path) {
     t->buf = buf; t->len = len;
     t->count = cr_le32(buf + 12);
     size_t ibytes = cr_le32(buf + 16);
+    size_t data_bytes = cr_le32(buf + 20);
     t->bloom_bits = cr_le32(buf + 24);
     size_t bloom_bytes = cr_le32(buf + 28);
-    if (HDR + bloom_bytes + ibytes > len || ibytes != (size_t)t->count * 16) {
+    if (HDR + bloom_bytes + ibytes + data_bytes != len ||
+        ibytes != (size_t)t->count * 16 || t->bloom_bits == 0) {
         free(buf); free(t); return NULL;
     }
     t->bloom = buf + HDR;
     t->k = 4;
     t->index = buf + HDR + bloom_bytes;
     t->data = t->index + ibytes;
+    for (size_t i = 0; i < t->count; i++) {
+        const uint8_t *rec = t->index + i * 16;
+        uint32_t ko = cr_le32(rec), kl = cr_le32(rec + 4);
+        uint32_t vo = cr_le32(rec + 8), vl = cr_le32(rec + 12);
+        if ((size_t)ko + kl > data_bytes) { free(buf); free(t); return NULL; }
+        if (vl != TOMBSTONE && (size_t)vo + vl > data_bytes) {
+            free(buf); free(t); return NULL;
+        }
+    }
     return t;
 }
 
@@ -165,11 +176,16 @@ int cr_sst_write(const char *path, const cr_sst_entry *entries, size_t n, int bi
     cr_put_le32(buf + 28, (uint32_t)bloom_bytes);
     cr_put_le32(buf + 32, cr_crc32(buf + HDR, len - HDR));
     char tmp[1024];
-    snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    int written = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    if (written < 0 || (size_t)written >= sizeof(tmp)) {
+        free(bloom); free(buf); free(sorted);
+        return CR_ERR;
+    }
     int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     int ok = fd >= 0 && cr_write_all(fd, buf, len) == 0 && fsync(fd) == 0;
     if (fd >= 0) close(fd);
     if (ok && rename(tmp, path) == 0) ok = 1; else ok = 0;
+    if (!ok) unlink(tmp);
     int dfd = open(".", O_RDONLY);
     if (dfd >= 0) { fsync(dfd); close(dfd); }
     free(bloom); free(buf); free(sorted);

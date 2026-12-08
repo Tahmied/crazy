@@ -44,8 +44,8 @@ live keys in sorted order. Slices returned by `cr_iter_next` remain valid until
 
 ## Integrity
 
-`cr_sst_open` validates the stored CRC32 on every open. The
-`verify_checksums` option is reserved for per-record validation on read.
+`cr_sst_open` validates the stored CRC32 and index bounds on every open.
+`cr_db_verify` performs the same check explicitly and returns a per-table report.
 
 ## Status codes
 
