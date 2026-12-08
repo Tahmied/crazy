@@ -10,7 +10,7 @@ living sketch; sections are added as components land.
 3. Every state-changing operation must survive an abrupt process exit.
 4. Public API lives in `include/crazy.h`; internals stay in `src/`.
 
-## Component map (planned)
+## Component map
 
 | Component     | Responsibility                              |
 | ------------- | ------------------------------------------- |

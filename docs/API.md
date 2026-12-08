@@ -1,70 +1,74 @@
 # Public API reference
 
-All functions live in `include/crazy.h`. Slices are borrowed views: the caller
-keeps ownership of the underlying bytes. Values returned by `cr_db_get` are
-owned by the caller and must be released with `free`.
+All public functions are declared in `include/crazy.h`, which is the only
+header an embedder needs. Two ownership rules matter:
 
-## Lifecycle
-
-- `cr_options_defaults(cr_options *)` - fill sensible defaults.
-- `cr_db_open(const char *path)` - open or create a database directory.
-- `cr_db_open_opts(const cr_options *)` - open with explicit options.
-- `cr_db_close(cr_db *)` - flush pending writes and release resources.
-
-## Data operations
-
-- `cr_db_put` - insert or replace a key/value pair.
-- `cr_db_get` - return an owned copy of a value, or `CR_NOT_FOUND`.
-- `cr_db_delete` - write a tombstone for a key.
-- `cr_db_flush` - force the memtable into a new SSTable.
-- `cr_db_compact` - merge all SSTables, dropping obsolete entries.
-- `cr_db_count` - number of live keys.
-
-## Durability control
-
-`cr_db_sync` flushes the WAL file descriptor contents to stable storage.
-
-`cr_db_verify` writes a per-table report that includes the live-key count.
-
-## Backup
-
-`cr_db_backup` copies all tables and the WAL into a destination directory that can be opened as a standalone database.
-
-## Diagnostics
-
-`cr_db_estimate_size` adds up the byte sizes of every SSTable and the WAL.
-
-## Iteration
-
-`cr_iter_new` and `cr_iter_prefix` return an iterator over a stable snapshot of
-live keys in sorted order. Slices returned by `cr_iter_next` remain valid until
-`cr_iter_free`.
-
-`cr_db_verify` re-reads each table header and CRC, returning a report string that the caller must free.
-
-## Integrity
-
-`cr_sst_open` validates the stored CRC32 and index bounds on every open.
-`cr_db_verify` performs the same check explicitly and returns a per-table report.
+- `cr_slice` is a **borrowed** view; the caller owns the backing bytes.
+- A value returned by `cr_db_get` is an **owned** copy and must be `free`d.
 
 ## Status codes
 
-`CR_OK`, `CR_NOT_FOUND`, `CR_ERR`, `CR_INVALID`, `CR_IO`.
+`CR_OK`, `CR_NOT_FOUND`, `CR_ERR`, `CR_INVALID` and `CR_IO`.
+
+## Lifecycle
+
+```c
+cr_options opt;
+cr_options_defaults(&opt);      /* 64 KiB memtable, WAL fsync on, 10 bits/key */
+opt.path = "./data";
+cr_db *db = cr_db_open_opts(&opt);
+/* ... */
+cr_db_close(db);                /* flushes pending writes */
+```
+
+`cr_db_open(path)` is a convenience wrapper around the defaults. `cr_db_last_error`
+returns a description of the most recent failure on a handle; it is not
+thread-safe, so use one handle per thread.
+
+## Data operations
+
+- `cr_db_put(db, key, value)` — append to the WAL, then insert into the memtable.
+- `cr_db_get(db, key, &out, &len)` — return an owned copy, or `CR_NOT_FOUND`.
+- `cr_db_delete(db, key)` — write a tombstone.
+- `cr_db_flush(db)` — force the memtable into a new SSTable and retire the WAL.
+- `cr_db_compact(db)` — merge all tables into one, dropping obsolete versions
+  and tombstones. The replacement is validated before old files are removed.
+- `cr_db_count(db)` — number of live keys.
+
+## Iteration
+
+`cr_iter_new(db)` and `cr_iter_prefix(db, prefix)` return an iterator over a
+**snapshot** of live keys in sorted order. Keys and values from `cr_iter_next`
+borrow from that snapshot; they stay valid until `cr_iter_free` and are not
+affected by later writes.
+
+```c
+cr_iter *it = cr_iter_new(db);
+cr_slice key, value;
+while (cr_iter_next(it, &key, &value)) {
+    /* use key.data[0..key.len) and value.data[0..value.len) */
+}
+cr_iter_free(it);
+```
+
+## Durability and integrity
+
+- `cr_db_sync(db)` — fsync the WAL without flushing the memtable.
+- `cr_db_verify(db, &report)` — re-read every table, validate CRC and index
+  bounds, and return a textual report that the caller must `free`.
+- `cr_sst_open(path)` performs the same validation whenever a table is loaded.
+
+## Backup and diagnostics
+
+- `cr_db_backup(db, dest)` — copy all tables and the WAL into a directory that
+  can be opened as a standalone database.
+- `cr_db_estimate_size(db)` — sum of on-disk bytes for tables and the WAL.
 
 ## Configuration
 
-`cr_config_load` reads `key=value` lines from a file, ignoring blank lines and
-comments beginning with `#`. `cr_config_get_int` and `cr_config_get_bool`
-provide typed access with a caller-supplied fallback.
+`cr_config_load(path, &cfg)` reads `key=value` lines, ignoring blank lines and
+`#` comments. `cr_config_get`, `cr_config_get_int` and `cr_config_get_bool`
+provide typed access with caller-supplied fallbacks. Call `cr_config_free`.
 
-## Errors
-
-`cr_db_last_error` returns a human-readable description of the most recent
-failure on a handle. It is not thread-safe; use one handle per thread.
-
-## Iterator snapshots
-
-An iterator captures a merged snapshot at creation time. Keys and values
-returned by `cr_iter_next` borrow from that snapshot: they remain valid until
-`cr_iter_free` is called, and writes to the database afterwards do not change
-what an existing iterator sees.
+The `ckv` CLI understands `memtable_limit`, `sync_wal` and
+`bloom_bits_per_key` from its `--config` file; see `config/default.conf`.
