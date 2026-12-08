@@ -16,7 +16,7 @@ LIB_OBJS := $(LIB_SRCS:src/%.c=$(BUILD)/%.o)
 TEST_SRCS := $(wildcard tests/*.c)
 TEST_OBJS := $(TEST_SRCS:tests/%.c=$(BUILD)/test_%.o)
 
-.PHONY: all clean test bench install uninstall
+.PHONY: all clean test check bench install uninstall
 
 all: $(LIB) $(CLI) $(TEST)
 
@@ -43,6 +43,10 @@ $(BENCH): src/bench.c $(LIB) | $(BUILD)
 
 test: $(TEST)
 	./$(TEST)
+
+check: test $(CLI)
+	sh scripts/smoke.sh ./$(CLI)
+	python3 scripts/fuzz_wal.py ./$(CLI)
 
 bench: $(BENCH)
 	./$(BENCH)

@@ -28,6 +28,9 @@ int test_sstable_bounds(void);
 int test_hashmap_stress(void);
 int test_sl_snapshot(void);
 int test_sync(void);
+int test_api_contract(void);
+int test_recovery(void);
+int test_verify(void);
 
 int main(void) {
     printf("crazy test suite (v%s)\n", CRZY_VERSION);
@@ -56,6 +59,9 @@ int main(void) {
     RUN(test_hashmap_stress);
     RUN(test_sl_snapshot);
     RUN(test_sync);
+    RUN(test_api_contract);
+    RUN(test_recovery);
+    RUN(test_verify);
     printf("%d failure(s)\n", cr_test_failures);
     return cr_test_failures ? 1 : 0;
 }

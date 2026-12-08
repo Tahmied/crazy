@@ -34,7 +34,8 @@ int cr_wal_append(int fd, cr_slice key, cr_slice value, int deleted) {
 
 int cr_wal_replay(const char *path, cr_wal_log *out) {
     out->items = NULL; out->n = out->cap = 0;
-    int fd = open(path, O_RDONLY);
+    /* Read-write is required so a torn tail can be truncated during replay. */
+    int fd = open(path, O_RDWR);
     if (fd < 0) return 0; /* no WAL yet */
     uint8_t hdr[REC_HDR];
     for (;;) {

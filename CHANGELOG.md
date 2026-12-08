@@ -9,8 +9,11 @@
   allocated before old tables are retired.
 - Hardened SSTable opening with length and index-bounds checks, and cleaned up
   temporary files on failed writes.
+- Fixed WAL replay to open the log read-write so a corrupt or torn tail is
+  actually truncated instead of silently left in place.
 - Removed unused options from the public API and fixed a config-load leak and
   malformed CLI help text.
+- Added API-contract, WAL-only recovery and integrity-report regression tests.
 - Rewrote the README and expanded CI to run tests, smoke and fuzz checks.
 
 ## 0.3.1 (2025-02-21)
